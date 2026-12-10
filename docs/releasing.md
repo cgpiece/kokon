@@ -75,6 +75,13 @@ all three from the same code.
    no Kokon app needed to list the tools), and on the passed test **Create Release** with the
    new version. The release is what Glama grades the tools on.
 
+## Building a Windows preview on GitHub
+
+Push a branch with app or build changes to trigger **Windows installer** in GitHub Actions. Once the
+workflow is on the default branch, you can also select **Run workflow** and pick a branch to build.
+After a successful run, download **Kokon-Windows-x64** from its **Artifacts** section and extract
+the setup executable. The workflow needs no updater signing key and creates an installer for manual installation.
+
 ## Testing an update
 
 1. Install version A (for example 0.9.0) from its installer.

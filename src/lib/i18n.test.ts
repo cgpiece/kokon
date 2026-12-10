@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dictionaries, fill, LANGUAGES, message, systemLang } from "./i18n";
+import { dictionaries, fill, LANGUAGES, lang, langChoice, message, setLangChoice, systemLang, t } from "./i18n";
 import { renderTags } from "../components/Trans";
 
 const en = dictionaries.en;
@@ -19,6 +19,35 @@ describe("i18n", () => {
   it("fills variables and keeps unknown ones visible", () => {
     expect(fill("{n} of {total}", { n: 2, total: 5 })).toBe("2 of 5");
     expect(fill("{n} left", {})).toBe("{n} left");
+  });
+
+  it("matches Simplified Chinese without selecting it for Traditional Chinese", () => {
+    expect(systemLang(["zh"])).toBe("zh-Hans");
+    expect(systemLang(["zh-CN"])).toBe("zh-Hans");
+    expect(systemLang(["zh_SG"])).toBe("zh-Hans");
+    expect(systemLang(["zh-Hans-HK"])).toBe("zh-Hans");
+    expect(systemLang(["zh-Hant-CN", "fr"])).toBe("fr");
+    expect(systemLang(["zh-TW", "zh-HK", "zh-MO"])).toBe("en");
+  });
+
+  it("persists the Simplified Chinese selection and updates the page language", () => {
+    const previous = langChoice();
+    try {
+      setLangChoice("zh-Hans");
+      expect(langChoice()).toBe("zh-Hans");
+      expect(lang()).toBe("zh-Hans");
+      expect(document.documentElement.lang).toBe("zh-Hans");
+      expect(t("settings.language")).toBe("语言");
+    } finally {
+      setLangChoice(previous);
+    }
+  });
+
+  it("uses the same Simplified Chinese plural form at every count", () => {
+    const key = "layerDoc.layersCount";
+    for (const count of [0, 1, 2]) {
+      expect(fill(message(key, { count }, "zh-Hans"), { count })).toBe(`${count} 个图层`);
+    }
   });
 
   it("falls back to English, then to the key", () => {

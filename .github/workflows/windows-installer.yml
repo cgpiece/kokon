@@ -1,0 +1,52 @@
+name: Windows installer
+
+on:
+  push:
+    paths:
+      - '.github/workflows/windows-installer.yml'
+      - 'src/**'
+      - 'src-tauri/**'
+      - 'crates/**'
+      - 'mcp/**'
+      - 'public/**'
+      - 'scripts/**'
+      - 'Cargo.*'
+      - 'package*.json'
+      - 'index.html'
+      - 'tsconfig.json'
+      - 'vite.config.ts'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mcp/package-lock.json
+      - name: Set up Rust
+        run: rustup default stable-x86_64-pc-windows-msvc
+      - name: Install UI dependencies
+        run: npm ci
+      - name: Install MCP dependencies
+        working-directory: mcp
+        run: npm ci
+      - name: Check UI language keys
+        run: node scripts/dev/i18n-check.mjs
+      - name: Build and test the installer
+        shell: powershell
+        run: .\scripts\build-release.ps1 -Unsigned
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kokon-Windows-x64
+          path: target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error

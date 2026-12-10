@@ -13,6 +13,7 @@ import en from "../locales/en.json";
 import it from "../locales/it.json";
 import es from "../locales/es.json";
 import fr from "../locales/fr.json";
+import zhHans from "../locales/zh-Hans.json";
 
 type Dict = Record<string, string>;
 type EnKey = keyof typeof en;
@@ -26,11 +27,12 @@ export const LANGUAGES = [
   { code: "it", name: "Italiano" },
   { code: "es", name: "Español" },
   { code: "fr", name: "Français" },
+  { code: "zh-Hans", name: "简体中文" },
 ] as const;
 export type Lang = (typeof LANGUAGES)[number]["code"];
 export type LangChoice = Lang | "system";
 
-const DICTS: Record<Lang, Dict> = { en, it: it as Dict, es: es as Dict, fr: fr as Dict };
+const DICTS: Record<Lang, Dict> = { en, it, es, fr, "zh-Hans": zhHans };
 const KEY = "qls.lang.v1";
 
 const isLang = (v: unknown): v is Lang => LANGUAGES.some((l) => l.code === v);
@@ -38,7 +40,12 @@ const isLang = (v: unknown): v is Lang => LANGUAGES.some((l) => l.code === v);
 /** The language the system asks for, when Kokon has it: "it-IT" → "it". */
 export function systemLang(langs: readonly string[] = typeof navigator === "undefined" ? [] : navigator.languages?.length ? navigator.languages : [navigator.language]): Lang {
   for (const tag of langs) {
-    const base = (tag || "").toLowerCase().split(/[-_]/)[0];
+    const [base, scriptOrRegion] = (tag || "").toLowerCase().split(/[-_]/);
+    // An explicit script takes precedence over the region. Bare "zh" defaults to Simplified.
+    if (base === "zh") {
+      if (!scriptOrRegion || /^(hans|cn|sg|my)$/.test(scriptOrRegion)) return "zh-Hans";
+      continue;
+    }
     if (isLang(base)) return base;
   }
   return "en";

@@ -5,19 +5,21 @@
 #
 # Takes ~5-15 minutes on first run (optimized Rust build). CPU only.
 
+param([switch]$Unsigned)
+
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path "$PSScriptRoot\.."
 Set-Location $root
 $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
 
 Write-Host "1/5 Tests (Rust core + frontend)" -ForegroundColor Cyan
-cargo test -p qls-core -p qls-service --release --quiet
-if ($LASTEXITCODE) { throw "Rust tests failed" }
 # kokon-service embeds the built UI (dist\) for browsers on other devices: build it first.
 npm run build
 if ($LASTEXITCODE) { throw "UI build failed" }
-npx vitest run
+npm test
 if ($LASTEXITCODE) { throw "Frontend tests failed" }
+cargo test -p qls-core -p qls-service --release --quiet
+if ($LASTEXITCODE) { throw "Rust tests failed" }
 
 Write-Host "2/5 kokon-service (release)" -ForegroundColor Cyan
 cargo build -p qls-service --release
@@ -34,7 +36,16 @@ if ($rc) { throw "MCP build failed" }
 Push-Location mcp; npx vitest run; $rc = $LASTEXITCODE; Pop-Location
 if ($rc) { throw "MCP tests failed" }
 
-Write-Host "4/5 Desktop app + NSIS installer (signed for the in-app updater)" -ForegroundColor Cyan
+Write-Host "4/5 Desktop app + NSIS installer" -ForegroundColor Cyan
+if ($Unsigned) {
+    # Preview installers use the same build without producing in-app update artifacts.
+    $config = Join-Path $root 'target\preview-tauri.json'
+    Set-Content -LiteralPath $config -Encoding ascii -Value '{"bundle":{"createUpdaterArtifacts":false}}'
+    npx tauri build --config $config
+    if ($LASTEXITCODE) { throw "tauri build failed" }
+    Get-Item target\release\bundle\nsis\*-setup.exe -ErrorAction Stop
+    exit 0
+}
 # Updates are verified against the public key in tauri.conf.json; the private key never
 # leaves this machine (back it up: without it, installed copies cannot be updated).
 if (-not $env:TAURI_SIGNING_PRIVATE_KEY) {
